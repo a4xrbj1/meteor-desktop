@@ -1,3 +1,9 @@
+## v8.1.7 <sup>02.01.2027</sup>
+
+### Changed
+
+* **Dependency updates (`meteor-desktop-9016`).** Updated `js-yaml` (`4.3.2` -> `4.3.3` and `3.15.2` -> `3.15.3` in lockfile only, clearing `GHSA-2xrw-5p2q-h55j`), `fs-plus` (`2.9.3` -> `2.10.1` in `devDependencies`; `lib/skeletonDependencies.js` keeps `2.9.3`), and `overrides` (`rimraf@^6` -> `^6.1.7`, `minimatch@^10` -> `^11.0.31`). Resolved lockfile with `--before=2026-12-29T17:00:00Z`.
+
 ## v8.1.6 <sup>30.12.2026</sup>
 
 ### Changed
