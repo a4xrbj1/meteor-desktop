@@ -1,4 +1,4 @@
-## Unreleased
+## v8.1.0 <sup>04.12.2026</sup>
 
 ### Changed
 
