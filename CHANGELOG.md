@@ -1,3 +1,10 @@
+## Unreleased
+
+### Changed
+
+* **Recommended Electron is now 45.5.0** (was 42.9.3) in `lib/defaultDependencies.js`. This pin is only the fallback that `getDependency` uses when the consuming app declares no `electron` of its own; an app that pins Electron itself is unaffected apart from the existing version-mismatch warning. 45.5.0 was published 2026-11-24, which is older than the 3-day quarantine. 45.6.x was left out because it is newer than that quarantine.
+  * Electron 44 dropped 32-bit Windows. `--ia32` and `--all-archs` now stop with a clear error for a Windows target when the app's Electron is 44 or later, instead of failing later on a missing download. Other targets and 64-bit builds are unchanged. Apps that still need a 32-bit Windows installer must pin Electron 43 or earlier.
+
 ## v8.0.5 <sup>25.11.2026</sup>
 
 ### Security
