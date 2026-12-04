@@ -232,3 +232,45 @@ describe('index buildInstaller', () => {
         await md.buildInstaller();
     });
 });
+
+describe('electronBuilder prepareTargets 32-bit guard', () => {
+    // Electron 44 removed 32-bit Windows. Inversion: delete the guard in prepareTargets and the
+    // two rejecting tests fail, because createTargets is then reached with arch 'ia32' or 'all'.
+    const make = (options, version) => {
+        const instance = new InstallerBuilder(/** @type {any} */ ({
+            env: {
+                options: { output: '/tmp/md-eb-stub', ...options },
+                os: {},
+                paths: { installerDir: 'installer', electronApp: { root: '/tmp/md-eb-stub/app' } }
+            },
+            desktop: { getSettings: () => ({ builderOptions: {} }) },
+            getElectronVersion: () => version
+        }));
+        /** @type {any} */ (instance).builder = {
+            dependency: {
+                Platform: { WINDOWS: 'win', LINUX: 'linux', MAC: 'mac' },
+                createTargets: (targets, _x, arch) => ({ targets, arch })
+            }
+        };
+        return instance;
+    };
+
+    it('refuses --ia32 for Windows with Electron 45', () => {
+        expect(() => make({ win: true, ia32: true }, '45.5.0').prepareTargets())
+            .to.throw(/Electron 44 and later do not ship 32-bit Windows/);
+    });
+
+    it('refuses --all-archs for Windows with Electron 44', () => {
+        expect(() => make({ win: true, allArchs: true }, '44.0.0').prepareTargets())
+            .to.throw(/--all-archs/);
+    });
+
+    it('still allows --ia32 for Windows with Electron 43', () => {
+        expect(make({ win: true, ia32: true }, '43.9.1').prepareTargets()).to.deep.equal({ targets: ['win'], arch: 'ia32' });
+    });
+
+    it('does not touch 64-bit Windows builds or other platforms on Electron 45', () => {
+        expect(make({ win: true }, '45.5.0').prepareTargets()).to.deep.equal({ targets: ['win'], arch: 'x64' });
+        expect(make({ mac: true, ia32: true }, '45.5.0').prepareTargets()).to.deep.equal({ targets: ['mac'], arch: 'ia32' });
+    });
+});
