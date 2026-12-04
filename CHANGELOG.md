@@ -1,3 +1,14 @@
+## v8.1.1 <sup>05.12.2026</sup>
+
+### Changed
+
+* **Raise the Node floor `engines.node` from `>=24.15.0` to `>=26.13.1`.** This is the Node that Meteor 3.6.1 bundles. meteor-desktop runs inside the Meteor toolchain, so this is the Node it runs on. It is a floor, not a cap. CI and the test suite already ran on Node 26.13.1.
+* **Update `@types/node` from 24.19.4 to 26.6.11**, to match the Node floor. `npm run checkjs` and `npm run lint` pass with it.
+* **Update runtime dependencies:** `commander` 15.0.0 to 15.1.0 and `semver` 7.8.5 to 7.8.6.
+* **Update development dependencies:** `chai` 6.3.0, `eslint` 10.16.0, `eslint-config-airbnb-extended` 3.3.0, `fs-extra` 11.4.1, `globals` 17.15.0, `import-fresh` 4.0.1 and `mime` 4.1.2.
+* Each update is a minor or patch release, and each is older than 3 days. Major updates are not included: `@babel/core` 8, `@babel/preset-env` 8, `typescript` 7 and `cross-spawn` 8.
+* `npm audit` on the lockfile reports no findings.
+
 ## v8.1.0 <sup>04.12.2026</sup>
 
 ### Security
