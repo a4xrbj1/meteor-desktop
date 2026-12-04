@@ -1,5 +1,11 @@
 ## v8.1.0 <sup>04.12.2026</sup>
 
+### Security
+
+* Update `cross-spawn` from 7.0.6 to 7.1.2. It fixes command injection and argument injection when spawning on Windows (GHSA-ghv9-86vm-4v8m, critical; GHSA-m6qr-m48x-3xhh, high).
+* Update `terser` from 5.50.0 to 5.51.4. It fixes a leak of source text through input source maps (GHSA-6jpm-p5cq-9q44, moderate).
+* `npm audit` on the lockfile now reports no findings. The same two findings were in the lockfile of 8.0.5.
+
 ### Changed
 
 * **Recommended Electron is now 45.5.0** (was 42.9.3) in `lib/defaultDependencies.js`. This pin is only the fallback that `getDependency` uses when the consuming app declares no `electron` of its own; an app that pins Electron itself is unaffected apart from the existing version-mismatch warning. 45.5.0 was published 2026-11-24, which is older than the 3-day quarantine. 45.6.x was left out because it is newer than that quarantine.
