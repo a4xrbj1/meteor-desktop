@@ -47,6 +47,47 @@ describe('electronApp', () => {
         });
     });
 
+    describe('#packSkeletonToAsar', () => {
+        const setupSkeletonFixture = (isProd) => {
+            MeteorDesktop.env.options.production = isProd;
+            const { electronApp } = MeteorDesktop.env.paths;
+            fs.mkdirSync(path.join(electronApp.appRoot, '.dot'), { recursive: true });
+            fs.mkdirSync(path.join(electronApp.nodeModules, 'pkg', 'dist'), { recursive: true });
+            fs.writeFileSync(path.join(electronApp.root, 'package.json'), JSON.stringify({ name: 'test', dependencies: {} }));
+            fs.writeFileSync(path.join(electronApp.appRoot, 'index.js'), 'console.log("app");');
+            fs.writeFileSync(path.join(electronApp.appRoot, '.dot', 'hidden.map'), '{}');
+            fs.writeFileSync(path.join(electronApp.nodeModules, 'pkg', 'dist', 'dep.js'), 'module.exports = 1;');
+            fs.writeFileSync(path.join(electronApp.nodeModules, 'pkg', 'dist', 'dep.js.map'), '{"version":3}');
+            fs.writeFileSync(path.join(electronApp.nodeModules, 'pkg', 'dist', 'UPPER.JS.MAP'), '{"version":3}');
+            return MeteorDesktop;
+        };
+
+        it('excludes .map files from app.asar in production without deleting node_modules maps on disk', async () => {
+            const prodInstance = setupSkeletonFixture(true);
+            const { electronApp } = prodInstance.env.paths;
+            await prodInstance.electronApp.packSkeletonToAsar();
+            asar.uncache(electronApp.appAsar);
+
+            const packed = asar.listPackage(electronApp.appAsar, { isPack: false });
+            expect(packed).to.include(`${path.sep}index.js`);
+            expect(packed).to.include(path.join(path.sep, 'node_modules', 'pkg', 'dist', 'dep.js'));
+            expect(packed.filter((f) => /\.map$/i.test(f))).to.deep.equal([]);
+
+            expect(fs.existsSync(path.join(electronApp.nodeModules, 'pkg', 'dist', 'dep.js.map'))).to.be.true();
+            expect(fs.existsSync(path.join(electronApp.nodeModules, 'pkg', 'dist', 'UPPER.JS.MAP'))).to.be.true();
+        });
+
+        it('keeps .map files in app.asar on non-production builds', async () => {
+            const devInstance = setupSkeletonFixture(false);
+            const { electronApp } = devInstance.env.paths;
+            await devInstance.electronApp.packSkeletonToAsar();
+            asar.uncache(electronApp.appAsar);
+
+            const packed = asar.listPackage(electronApp.appAsar, { isPack: false });
+            expect(packed.filter((f) => /\.map$/i.test(f))).to.have.lengthOf(3);
+        });
+    });
+
     describe('#updatePackageJsonFields', () => {
         it('should update fields according to settings.packageJsonFields', () => {
             MeteorDesktop.electronApp.updatePackageJsonFields();

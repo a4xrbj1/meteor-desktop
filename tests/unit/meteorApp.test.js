@@ -8,7 +8,7 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 
 // need for running test
-import * as asar from '@electron/asar'; // eslint-disable-line no-unused-vars
+import * as asar from '@electron/asar';
 
 chai.use(sinonChai);
 chai.use(dirty);
@@ -917,6 +917,173 @@ describe('meteorApp', () => {
             const instance = buildInstance(indexPath, 'http://127.0.0.1:3000');
             expect(() => instance.validateRuntimeConfigUrls())
                 .to.throw(/A2\.6: __meteor_runtime_config__ not found/);
+        });
+    });
+
+    describe('#stripSourceMaps and A3 source-map gate', () => {
+        let workDir;
+
+        const createMeteorAppForStrip = (meteorAppDir, isProd) => new MeteorApp({
+            env: {
+                isProductionBuild: () => isProd,
+                paths: {
+                    electronApp: {
+                        root: path.dirname(meteorAppDir),
+                        meteorApp: meteorAppDir,
+                        meteorAppIndex: path.join(meteorAppDir, 'index.html'),
+                        meteorAppProgramJson: path.join(meteorAppDir, 'program.json')
+                    },
+                    meteorApp: { release: 'release.file' }
+                }
+            }
+        });
+
+        afterEach(() => {
+            if (workDir) {
+                fs.rmSync(workDir, { recursive: true, force: true });
+                workDir = null;
+            }
+        });
+
+        it('strips .map files and manifest references on production builds while preserving asset hashes', () => {
+            workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meteor-desktop-strip-'));
+            const meteorAppDir = path.join(workDir, 'meteor');
+            const outsideMap = path.join(workDir, 'outside.map');
+            fs.mkdirSync(path.join(meteorAppDir, 'packages'), { recursive: true });
+            fs.mkdirSync(path.join(meteorAppDir, 'app'), { recursive: true });
+
+            fs.writeFileSync(outsideMap, 'keep-me');
+            fs.writeFileSync(path.join(meteorAppDir, 'index.html'), '<html><script>window.setImmediate=1</script></html>');
+            fs.writeFileSync(path.join(meteorAppDir, 'packages', 'base64.js'), 'console.log(1);');
+            fs.writeFileSync(path.join(meteorAppDir, 'packages', 'base64.js.map'), '{"version":3}');
+            fs.writeFileSync(path.join(meteorAppDir, 'app', 'orphan.JS.MAP'), '{"version":3}');
+            fs.writeFileSync(path.join(meteorAppDir, 'app', 'standalone.map'), '{"version":3}');
+
+            const programJson = {
+                format: 'web-program-pre1',
+                manifest: [
+                    {
+                        path: 'packages/base64.js',
+                        where: 'client',
+                        type: 'js',
+                        cacheable: true,
+                        url: '/packages/base64.js?hash=aa59c3',
+                        sourceMap: 'packages/base64.js.map',
+                        sourceMapUrl: '/packages/aa59c3.map',
+                        size: 15,
+                        hash: 'aa59c3',
+                        sri: 'sri-1'
+                    },
+                    {
+                        path: '../../outside.map',
+                        where: 'client',
+                        type: 'asset',
+                        url: '/outside.map',
+                        size: 7
+                    },
+                    {
+                        path: 'app/escaped.js',
+                        where: 'client',
+                        type: 'js',
+                        url: '/app/escaped.js?hash=xyz',
+                        sourceMap: '../outside.map',
+                        sourceMapUrl: '/outside.map',
+                        size: 5,
+                        hash: 'xyz',
+                        sri: 'sri-2'
+                    }
+                ]
+            };
+            fs.writeFileSync(path.join(meteorAppDir, 'program.json'), JSON.stringify(programJson, null, 4));
+
+            const instance = createMeteorAppForStrip(meteorAppDir, true);
+            instance.stripSourceMaps();
+            // Idempotent when called a second time.
+            instance.stripSourceMaps();
+
+            expect(fs.existsSync(outsideMap)).to.be.true();
+            expect(fs.existsSync(path.join(meteorAppDir, 'packages', 'base64.js'))).to.be.true();
+            expect(fs.existsSync(path.join(meteorAppDir, 'packages', 'base64.js.map'))).to.be.false();
+            expect(fs.existsSync(path.join(meteorAppDir, 'app', 'orphan.JS.MAP'))).to.be.false();
+            expect(fs.existsSync(path.join(meteorAppDir, 'app', 'standalone.map'))).to.be.false();
+
+            const updated = JSON.parse(fs.readFileSync(path.join(meteorAppDir, 'program.json'), 'utf8'));
+            expect(updated.manifest).to.have.lengthOf(2);
+            expect(updated.manifest[0]).to.deep.equal({
+                path: 'packages/base64.js',
+                where: 'client',
+                type: 'js',
+                cacheable: true,
+                url: '/packages/base64.js?hash=aa59c3',
+                size: 15,
+                hash: 'aa59c3',
+                sri: 'sri-1'
+            });
+            expect(updated.manifest[1]).to.not.have.property('sourceMap');
+            expect(updated.manifest[1]).to.not.have.property('sourceMapUrl');
+        });
+
+        it('does not strip source maps on non-production builds', () => {
+            workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meteor-desktop-dev-keep-'));
+            const meteorAppDir = path.join(workDir, 'meteor');
+            fs.mkdirSync(path.join(meteorAppDir, 'packages'), { recursive: true });
+            fs.writeFileSync(path.join(meteorAppDir, 'packages', 'base64.js.map'), '{"version":3}');
+            fs.writeFileSync(
+                path.join(meteorAppDir, 'program.json'),
+                JSON.stringify({
+                    manifest: [{
+                        path: 'packages/base64.js',
+                        where: 'client',
+                        url: '/packages/base64.js',
+                        sourceMap: 'packages/base64.js.map',
+                        sourceMapUrl: '/packages/hash.map'
+                    }]
+                })
+            );
+
+            const instance = createMeteorAppForStrip(meteorAppDir, false);
+            instance.stripSourceMaps();
+
+            expect(fs.existsSync(path.join(meteorAppDir, 'packages', 'base64.js.map'))).to.be.true();
+            const updated = JSON.parse(fs.readFileSync(path.join(meteorAppDir, 'program.json'), 'utf8'));
+            expect(updated.manifest[0].sourceMap).to.equal('packages/base64.js.map');
+            expect(updated.manifest[0].sourceMapUrl).to.equal('/packages/hash.map');
+        });
+
+        it('A3 validateMeteorAsar rejects .map files or manifest map references in production', async () => {
+            workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'meteor-desktop-a3-map-'));
+            const rootDir = path.join(workDir, 'desktop-build');
+            const meteorAppDir = path.join(rootDir, 'meteor');
+            const asarPath = path.join(rootDir, 'meteor.asar');
+            fs.mkdirSync(path.join(meteorAppDir, 'packages'), { recursive: true });
+            fs.writeFileSync(path.join(meteorAppDir, 'index.html'), '<html><script>window.setImmediate=1</script></html>');
+            fs.writeFileSync(path.join(meteorAppDir, 'packages', 'a.js'), 'console.log(1);');
+            fs.writeFileSync(path.join(meteorAppDir, 'packages', 'a.js.map'), '{}');
+            fs.writeFileSync(path.join(meteorAppDir, 'program.json'), JSON.stringify({
+                manifest: [{
+                    path: 'packages/a.js',
+                    where: 'client',
+                    url: '/packages/a.js',
+                    sourceMapUrl: '/packages/a.js.map'
+                }]
+            }));
+
+            await asar.createPackage(meteorAppDir, asarPath);
+            asar.uncache(asarPath);
+            const instance = createMeteorAppForStrip(meteorAppDir, true);
+            expect(() => instance.validateMeteorAsar()).to.throw(/A3: meteor\.asar — production bundle contains 1 source map file/);
+
+            // Strip maps on disk, leave sourceMapUrl in program.json to prove manifest check also fires.
+            fs.rmSync(path.join(meteorAppDir, 'packages', 'a.js.map'));
+            await asar.createPackage(meteorAppDir, asarPath);
+            asar.uncache(asarPath);
+            expect(() => instance.validateMeteorAsar()).to.throw(/A3: meteor\.asar — production program\.json contains 1 source map reference/);
+
+            // Clean both -> A3 passes.
+            instance.stripSourceMaps();
+            await asar.createPackage(meteorAppDir, asarPath);
+            asar.uncache(asarPath);
+            expect(() => instance.validateMeteorAsar()).to.not.throw();
         });
     });
 });
