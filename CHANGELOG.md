@@ -1,3 +1,13 @@
+## v8.1.3 <sup>10.12.2026</sup>
+
+### Security
+
+* **Resolve 8 devDependency `npm audit` findings (`GHSA-c6wh-w8c3-cv3g`, `GHSA-3924-r96c-gp9w`).** Tag `v8.1.2` did not publish to npm because CI `security / scan` failed on those newly published advisories.
+* Remove the unused `semistandard` devDependency.
+* Pin devDependency `fs-plus` to `2.9.3`, which matches `lib/skeletonDependencies.js`.
+* Update `overrides`: `minimatch@^10` to `^11.0.10` and `rimraf@^6` to `^6.1.4`. All updated lockfile packages were resolved with `--before=2026-12-07` (at least 3 days old), and `npm audit` reports 0 vulnerabilities.
+* `8.1.3` is the first published npm release that ships the `8.1.2` source-map removal changes.
+
 ## v8.1.2 <sup>10.12.2026</sup>
 
 ### Changed
