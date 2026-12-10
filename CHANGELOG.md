@@ -1,3 +1,11 @@
+## v8.1.2 <sup>10.12.2026</sup>
+
+### Changed
+
+* **Remove source maps from production `meteor.asar` builds (`lib/meteorApp.js`).** `MeteorApp.build()` now deletes `.map` files and removes `sourceMap`, `sourceMapUrl`, and standalone `.map` manifest entries from `program.json` before `packToAsar()` runs. Manifest `url`, `hash`, `size`, and `sri` values stay unchanged. `validateMeteorAsar()` (A3) now fails production builds when `meteor.asar` contains any `.map` file or `program.json` source-map reference.
+* **Exclude `.map` files from production `app.asar` builds (`lib/electronApp.js`).** `packSkeletonToAsar()` now uses `asar.createPackageWithOptions()` with a `globOptions.ignore` filter for `*.map` on production builds. Source maps in `node_modules` stay untouched on disk. `packSkeletonToAsar()` also restores `node_modules` and rejects cleanly if packing fails.
+* **Stop source-map download and header emission in the desktop runtime (`skeleton/modules/autoupdate/assetManifest.js`).** `AssetManifest` now sets `sourceMapFilePath` and `sourceMapUrlPath` to `null` and omits standalone `.map` entries for both served and bundled manifests, in dev and production builds. The desktop app never downloads `.map` files over hot code push and never sends `X-SourceMap` headers from `localServer.js`.
+
 ## v8.1.1 <sup>05.12.2026</sup>
 
 ### Changed
