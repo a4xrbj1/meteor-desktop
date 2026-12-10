@@ -36,9 +36,26 @@ function ManifestEntry(manifestEntry) {
         // sri = base64(sha512(content)) — the only manifest field that is a
         // verifiable digest of the served bytes (the legacy `hash` is not).
         sri: manifestEntry.sri || null,
-        sourceMapFilePath: manifestEntry.sourceMap || null,
-        sourceMapUrlPath: manifestEntry.sourceMapUrl || null
+        // Desktop builds ship no source maps, so never download or serve one.
+        sourceMapFilePath: null,
+        sourceMapUrlPath: null
     });
+}
+
+/**
+ * Returns true when a manifest entry points directly to a source map file.
+ *
+ * @param {Object} manifestEntry - Raw manifest entry from program.json.
+ * @returns {boolean}
+ */
+function isSourceMapEntry(manifestEntry) {
+    const urlPath = typeof manifestEntry.url === 'string'
+        ? manifestEntry.url.split('?')[0]
+        : '';
+    const filePath = typeof manifestEntry.path === 'string'
+        ? manifestEntry.path
+        : '';
+    return /\.map$/i.test(urlPath) || /\.map$/i.test(filePath);
 }
 
 /**
@@ -127,7 +144,7 @@ export default function AssetManifest(logger, manifestSource, origin = 'served')
 
         const allWhereValues = [...new Set(json.manifest.map((e) => e.where))];
         this.entries = json.manifest
-            .filter((manifestEntry) => manifestEntry.where === 'client')
+            .filter((manifestEntry) => manifestEntry.where === 'client' && !isSourceMapEntry(manifestEntry))
             .map((manifestEntry) => new ManifestEntry(manifestEntry));
 
         if (this.entries.length === 0) {

@@ -128,19 +128,16 @@ function localServerTests(useStreams = false) {
         expect(response.status).to.equal(404);
     });
 
-    it('should set the X-SourceMap header for an asset with a source map', async () => {
+    it('should not set the X-SourceMap header for an asset with a source map', async () => {
         const response = await fetchFromLocalServer('/app/template.mobileapp.js');
-        expect(response.headers.get('X-SourceMap')).to.contain(
-            '/app/979b20f66caf126704c250fbd29ce253c6cb490e.map'
-        );
+        expect(response.headers.get('X-SourceMap')).to.not.exist();
     });
 
-    it('should serve the source map for an asset', async () => {
+    it('should not serve the source map for an asset', async () => {
         const response = await fetchFromLocalServer('/app/979b20f66caf126704c250fbd29ce253c6cb490e.map');
         expect(response.status).to.equal(200);
         const body = await response.text();
-        expect(response.headers.get('Cache-Control')).to.contain(`max-age=${oneYearInSeconds}`);
-        expect(body).to.contain('"sources":["meteor://💻app/template.mobileapp.js"]');
+        expect(body).to.not.contain('"sources":[');
     });
 
     describe('when setting the Content-Type header', () => {

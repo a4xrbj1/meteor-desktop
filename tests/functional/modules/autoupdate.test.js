@@ -295,11 +295,11 @@ describe('autoupdate', () => {
                 expect(meteorServer.receivedRequests).to.include.members([
                     '/__browser/manifest.json',
                     '/app/template.mobileapp.js',
-                    '/app/3f6275657e6db3a21acb37d0f6c207cf83871e90.map',
                     '/some-file',
                     '/some-other-file',
                     '/']);
-                expect(meteorServer.receivedRequests).to.have.a.lengthOf(6);
+                expect(meteorServer.receivedRequests.filter((reqUrl) => reqUrl.endsWith('.map'))).to.deep.equal([]);
+                expect(meteorServer.receivedRequests).to.have.a.lengthOf(5);
             }, 'version2');
         });
 
@@ -372,9 +372,9 @@ describe('autoupdate', () => {
                     '/__browser/manifest.json',
                     '/',
                     '/app/template.mobileapp.js',
-                    '/app/36e96c1d40459ae12164569599c9c0a203b36db7.map',
                     '/some-file']);
-                expect(meteorServer.receivedRequests).to.have.a.lengthOf(5);
+                expect(meteorServer.receivedRequests.filter((reqUrl) => reqUrl.endsWith('.map'))).to.deep.equal([]);
+                expect(meteorServer.receivedRequests).to.have.a.lengthOf(4);
             }, 'version3', 'version2');
         });
 
@@ -840,8 +840,10 @@ describe('autoupdate', () => {
             expect(meteorServer.receivedRequests).to.include.members([
                 '/__browser/manifest.json',
                 '/',
-                '/app/template.mobileapp.js',
-                '/app/3f6275657e6db3a21acb37d0f6c207cf83871e90.map']);
+                '/app/template.mobileapp.js']);
+            expect(meteorServer.receivedRequests).to.not.include(
+                '/app/3f6275657e6db3a21acb37d0f6c207cf83871e90.map'
+            );
         });
 
         it('should only serve the new version after a page reload', async () => {
@@ -891,8 +893,10 @@ describe('autoupdate', () => {
                 '/__browser/manifest.json',
                 '/',
                 '/app/template.mobileapp.js',
-                '/app/36e96c1d40459ae12164569599c9c0a203b36db7.map',
                 '/some-file']);
+            expect(meteorServer.receivedRequests).to.not.include(
+                '/app/36e96c1d40459ae12164569599c9c0a203b36db7.map'
+            );
         });
 
         it('should only serve the new verson after a page reload', async () => {

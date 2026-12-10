@@ -147,3 +147,89 @@ describe('AssetManifest#minDesktopVersion', () => {
         expect(manifest.minDesktopVersion).to.equal(null);
     });
 });
+
+describe('AssetManifest source map suppression', () => {
+    let AssetBundle;
+
+    before(() => {
+        AssetManifest = require('../../../skeleton/modules/autoupdate/assetManifest.js').default;
+        AssetBundle = require('../../../skeleton/modules/autoupdate/assetBundle.js').default;
+    });
+
+    it('nulls sourceMapFilePath and sourceMapUrlPath for served and bundled manifests', () => {
+        const raw = JSON.stringify({
+            format: 'web-program-pre1',
+            version: 'v1',
+            manifest: [{
+                path: 'packages/base64.js',
+                url: '/packages/base64.js?hash=aa59c3',
+                type: 'js',
+                where: 'client',
+                cacheable: true,
+                size: 5839,
+                hash: 'aa59c3',
+                sri: 'sh5PVQ==',
+                sourceMap: 'packages/base64.js.map',
+                sourceMapUrl: '/packages/aa59c3.map'
+            }]
+        });
+
+        ['served', 'bundled'].forEach((origin) => {
+            const manifest = new AssetManifest(fakeLogger, raw, origin);
+            expect(manifest.entries).to.have.lengthOf(1);
+            expect(manifest.entries[0].sourceMapFilePath).to.equal(null);
+            expect(manifest.entries[0].sourceMapUrlPath).to.equal(null);
+            expect(manifest.entries[0].urlPath).to.equal('/packages/base64.js?hash=aa59c3');
+            expect(manifest.entries[0].hash).to.equal('aa59c3');
+            expect(manifest.entries[0].sri).to.equal('sh5PVQ==');
+        });
+    });
+
+    it('drops standalone .map manifest entries and creates zero map assets in AssetBundle', () => {
+        const raw = JSON.stringify({
+            format: 'web-program-pre1',
+            version: 'v1',
+            manifest: [
+                {
+                    path: 'app/app.js',
+                    url: '/app/app.js?hash=abc',
+                    type: 'js',
+                    where: 'client',
+                    cacheable: true,
+                    size: 123,
+                    hash: 'abc',
+                    sri: 'Zm9v',
+                    sourceMap: 'app/app.js.map',
+                    sourceMapUrl: '/app/abc.map'
+                },
+                {
+                    path: 'app/orphan.js.map',
+                    url: '/app/orphan.js.map?hash=def',
+                    type: 'asset',
+                    where: 'client',
+                    cacheable: true,
+                    size: 50,
+                    hash: 'def'
+                },
+                {
+                    path: 'packages/UPPER.JS.MAP',
+                    url: '/packages/UPPER.JS.MAP',
+                    type: 'asset',
+                    where: 'client',
+                    cacheable: true,
+                    size: 10
+                }
+            ]
+        });
+
+        const manifest = new AssetManifest(fakeLogger, raw, 'served');
+        expect(manifest.entries).to.have.lengthOf(1);
+        expect(manifest.entries[0].filePath).to.equal('app/app.js');
+
+        const bundle = new AssetBundle(fakeLogger, '/tmp/unused-dir', manifest);
+        const ownAssets = bundle.getOwnAssets();
+        const urlPaths = ownAssets.map((a) => a.urlPath);
+        expect(urlPaths).to.deep.equal(['/app/app.js', '/']);
+        expect(ownAssets.find((a) => a.urlPath === '/app/app.js').sourceMapUrlPath).to.equal(null);
+    });
+});
