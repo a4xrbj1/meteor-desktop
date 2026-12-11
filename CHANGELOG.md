@@ -1,3 +1,9 @@
+## v8.1.4 <sup>11.12.2026</sup>
+
+### Security
+
+* **Isolate package install and rebuild child environments (`lib/electronBuilder.js`, `lib/electronApp.js`, `lib/meteorApp.js`, workspace-5f70).** `installOrRebuild()`, `installLocalNodeModules()`, and `runNpm()` now strip signature, notarization, release-publish, cloud, and database variables before child install or rebuild processes run, pin `AWS_SHARED_CREDENTIALS_FILE` and `AWS_CONFIG_FILE` to `os.devNull`, and restore caller `process.env` in `finally`.
+
 ## v8.1.3 <sup>10.12.2026</sup>
 
 ### Security
