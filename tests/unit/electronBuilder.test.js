@@ -1,10 +1,11 @@
+import { spawnSync } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
 import * as chai from 'chai';
 
-import InstallerBuilder from '../../lib/electronBuilder.js';
+import InstallerBuilder, { sanitizeInstallEnv } from '../../lib/electronBuilder.js';
 import meteorDesktop from '../../lib/index.js';
 
 const { describe, it, after } = global;
@@ -272,5 +273,135 @@ describe('electronBuilder prepareTargets 32-bit guard', () => {
     it('does not touch 64-bit Windows builds or other platforms on Electron 45', () => {
         expect(make({ win: true }, '45.5.0').prepareTargets()).to.deep.equal({ targets: ['win'], arch: 'x64' });
         expect(make({ mac: true, ia32: true }, '45.5.0').prepareTargets()).to.deep.equal({ targets: ['mac'], arch: 'ia32' });
+    });
+});
+
+describe('electronBuilder installOrRebuild credential isolation (C15)', () => {
+    const withSyntheticSecrets = async (fn) => {
+        const synthetic = {
+            appleIdPassword: 'synth-apple-pass',
+            NOTARY_KEYCHAIN_PROFILE: 'synth-notary',
+            YDF_SIGN_AZURE_PASS: 'synth-azure-pass',
+            AWS_SECRET_ACCESS_KEY: 'synth-aws-secret',
+            ZCLOUD_ENV_TOKEN: 'synth-zcloud-token',
+            YDF_PROD_WORKER_URL: 'mongodb://synth-prod',
+            MONGO_URL: 'mongodb://synth-mongo',
+            METEOR_SETTINGS: '{"secret":"synth"}',
+            NPM_TOKEN: 'synth-npm-token',
+            C15_KEEP_BUILD_VAR: 'keep-me'
+        };
+        const previous = {};
+        Object.keys(synthetic).forEach((key) => {
+            previous[key] = process.env[key];
+            process.env[key] = synthetic[key];
+        });
+        try {
+            await fn(synthetic);
+        } finally {
+            Object.keys(synthetic).forEach((key) => {
+                if (previous[key] === undefined) {
+                    delete process.env[key];
+                } else {
+                    process.env[key] = previous[key];
+                }
+            });
+        }
+    };
+
+    it('sanitizeInstallEnv strips signature, publish, and customer-data keys while keeping build vars', async () => {
+        await withSyntheticSecrets((synthetic) => {
+            const clean = sanitizeInstallEnv(process.env);
+            Object.keys(synthetic).forEach((key) => {
+                if (key === 'C15_KEEP_BUILD_VAR') {
+                    expect(clean[key]).to.equal('keep-me');
+                } else {
+                    expect(clean).to.not.have.property(key);
+                }
+            });
+            expect(clean.AWS_SHARED_CREDENTIALS_FILE).to.equal(os.devNull);
+            expect(clean.AWS_CONFIG_FILE).to.equal(os.devNull);
+        });
+    });
+
+    it('installOrRebuild strips markers from child process env and restores caller env on success', async () => {
+        await withSyntheticSecrets(async (synthetic) => {
+            const prevAwsFile = process.env.AWS_SHARED_CREDENTIALS_FILE;
+            const prevAwsCfg = process.env.AWS_CONFIG_FILE;
+            delete process.env.AWS_SHARED_CREDENTIALS_FILE;
+            delete process.env.AWS_CONFIG_FILE;
+            try {
+                /** @type {any} */ let childSnapshot = null;
+                /** @type {any} */ let receivedEnv = null;
+                const builder = new InstallerBuilder(/** @type {any} */ ({
+                    env: {
+                        options: { output: '/tmp/md-c15-out' },
+                        paths: { installerDir: 'installer', electronApp: { root: '/tmp/md-c15-app' } }
+                    },
+                    desktop: { getSettings: () => ({ builderOptions: {} }) },
+                    getElectronVersion: () => '45.5.0'
+                }));
+                /** @type {any} */ (builder).packageDependencies = {};
+                /** @type {any} */ (builder).yarn = {
+                    installOrRebuild: async (_cfg, _dirs, _rebuild, _install, env) => {
+                        receivedEnv = env;
+                        const probe = spawnSync(
+                            process.execPath,
+                            ['-e', 'process.stdout.write(JSON.stringify(process.env))'],
+                            { encoding: 'utf8' }
+                        );
+                        childSnapshot = JSON.parse(probe.stdout);
+                    }
+                };
+
+                await builder.installOrRebuild('x64', 'darwin', true);
+
+                expect(receivedEnv.C15_KEEP_BUILD_VAR).to.equal('keep-me');
+                expect(childSnapshot.C15_KEEP_BUILD_VAR).to.equal('keep-me');
+                expect(childSnapshot.AWS_SHARED_CREDENTIALS_FILE).to.equal(os.devNull);
+                expect(childSnapshot.AWS_CONFIG_FILE).to.equal(os.devNull);
+                Object.keys(synthetic).forEach((key) => {
+                    if (key !== 'C15_KEEP_BUILD_VAR') {
+                        expect(receivedEnv).to.not.have.property(key);
+                        expect(childSnapshot).to.not.have.property(key);
+                    }
+                    expect(process.env[key]).to.equal(synthetic[key]);
+                });
+                expect(Object.hasOwn(process.env, 'AWS_SHARED_CREDENTIALS_FILE')).to.equal(false);
+                expect(Object.hasOwn(process.env, 'AWS_CONFIG_FILE')).to.equal(false);
+            } finally {
+                if (prevAwsFile !== undefined) process.env.AWS_SHARED_CREDENTIALS_FILE = prevAwsFile;
+                if (prevAwsCfg !== undefined) process.env.AWS_CONFIG_FILE = prevAwsCfg;
+            }
+        });
+    });
+
+    it('installOrRebuild restores caller env even when yarn.installOrRebuild rejects', async () => {
+        await withSyntheticSecrets(async (synthetic) => {
+            const builder = new InstallerBuilder(/** @type {any} */ ({
+                env: {
+                    options: { output: '/tmp/md-c15-out' },
+                    paths: { installerDir: 'installer', electronApp: { root: '/tmp/md-c15-app' } }
+                },
+                desktop: { getSettings: () => ({ builderOptions: {} }) },
+                getElectronVersion: () => '45.5.0'
+            }));
+            /** @type {any} */ (builder).packageDependencies = {};
+            /** @type {any} */ (builder).yarn = {
+                installOrRebuild: async () => {
+                    throw new Error('simulated install failure');
+                }
+            };
+
+            let err = null;
+            try {
+                await builder.installOrRebuild('x64', 'darwin', true);
+            } catch (e) {
+                err = e;
+            }
+            expect(err).to.be.an('error');
+            Object.keys(synthetic).forEach((key) => {
+                expect(process.env[key]).to.equal(synthetic[key]);
+            });
+        });
     });
 });
