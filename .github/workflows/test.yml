@@ -20,7 +20,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
       - name: Get Cache dependencies
         uses: actions/cache@v5
         id: files-cache
@@ -43,7 +43,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
       - name: Get Cache dependencies
         uses: actions/cache@v5
         id: files-cache
@@ -65,7 +65,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '26.13.1'
+          node-version: '26.15.1'
       - name: Get Cache dependencies
         uses: actions/cache@v5
         id: files-cache
