@@ -1,8 +1,12 @@
-## Unreleased
+## v8.1.5 <sup>27.12.2026</sup>
 
 ### Changed
 
 * **Raise the Node floor `engines.node` from `>=26.13.1` to `>=26.15.1`.** This is the Node that Meteor 3.6.4 bundles. Node 26 before 26.15.1 has CVE-2026-143945 (`JSON.parse`). The CI workflows (`test.yml`, `publish.yml`, `security-candidate.yml`) pin 26.15.1 (meteor-desktop-a952).
+
+### Security
+
+* **Update `semver` 6.3.1 to 6.3.2 in the lockfile (`GHSA-rfgr-cjwv-66j6`, meteor-desktop-f346).** The npm package does not contain the lockfile. An app that uses this plugin must also update `semver` in its own lockfile. The direct dependency `semver@^7.8.6` already has the fix.
 
 ## v8.1.4 <sup>11.12.2026</sup>
 
