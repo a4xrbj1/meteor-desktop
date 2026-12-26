@@ -1,3 +1,9 @@
+## Unreleased
+
+### Changed
+
+* **Raise the Node floor `engines.node` from `>=26.13.1` to `>=26.15.1`.** This is the Node that Meteor 3.6.4 bundles. Node 26 before 26.15.1 has CVE-2026-143945 (`JSON.parse`). The CI workflows (`test.yml`, `publish.yml`, `security-candidate.yml`) pin 26.15.1 (meteor-desktop-a952).
+
 ## v8.1.4 <sup>11.12.2026</sup>
 
 ### Security
