@@ -1,3 +1,9 @@
+## v8.1.6 <sup>30.12.2026</sup>
+
+### Changed
+
+* **Weekly dependency updates (`meteor-desktop-44e8`).** Updated `@babel/core` (`7.29.7` -> `7.29.21`), `@babel/preset-env` (`7.29.7` -> `7.29.20`), `@types/node` (`26.6.11` -> `26.6.12`), `eslint` (`10.16.0` -> `10.17.0`), `globals` (`17.15.0` -> `17.15.1`), and `overrides` (`glob@^13` -> `^14.0.9`, `minimatch@^10` -> `^11.0.27`, `rimraf@^6` -> `^6.1.6`). Held `fs-plus` at `2.9.3` to match `lib/skeletonDependencies.js`. Resolved lockfile with `--before=2026-12-27T01:00:00Z` (0 vulnerabilities).
+
 ## v8.1.5 <sup>27.12.2026</sup>
 
 ### Changed
